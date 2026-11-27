@@ -148,7 +148,7 @@ export default function Page() {
                     ]} />
                 </GoalItem>
 
-                <GoalItem label={<span>have atleast 3 <LinkPreview url="https://www.kalashvasaniya.com/0-to-1" className="underline decoration-zinc-300 hover:decoration-zinc-500">passive</LinkPreview> income streams</span>} count={6} total={3}>
+                <GoalItem label={<span>have atleast 3 <LinkPreview url="https://www.kalashvasaniya.com/0-to-1" className="underline decoration-zinc-300 hover:decoration-zinc-500">passive</LinkPreview> income streams</span>} count={2} total={3}>
                     <SubList items={[
                         "chess",
                         "investment"
