@@ -161,7 +161,7 @@ export default function Page() {
                     ]} />
                 </GoalItem>
 
-                <GoalItem label="hit gym 5 times a week" percentString="90/260" />
+                <GoalItem label="hit gym 5 times a week" percentString="132/260" />
 
             </div>
 
