@@ -166,12 +166,11 @@ export default function Page() {
             </div>
 
             <div className="mt-12 text-zinc-600 dark:text-zinc-400">
-                want to know more about my plan for 2026? read the <LinkPreview url="https://www.kalashvasaniya.com/blog/2026-whats-my-plan" className="underline decoration-zinc-300 hover:decoration-zinc-500 text-blue-500">blog post</LinkPreview>.
-            </div>
 
-            <div className="mt-8">
-                <LinkPreview url="/" className="text-blue-500 hover:underline" target="_self">← back home</LinkPreview>
-            </div>
+
+                <div className="mt-8">
+                    <LinkPreview url="/" className="text-blue-500 hover:underline" target="_self">← back home</LinkPreview>
+                </div>
         </main>
     )
 }
