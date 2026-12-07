@@ -165,12 +165,9 @@ export default function Page() {
 
             </div>
 
-            <div className="mt-12 text-zinc-600 dark:text-zinc-400">
-
-
-                <div className="mt-8">
-                    <LinkPreview url="/" className="text-blue-500 hover:underline" target="_self">← back home</LinkPreview>
-                </div>
+            <div className="mt-8">
+                <LinkPreview url="/" className="text-blue-500 hover:underline" target="_self">← back home</LinkPreview>
+            </div>
         </main>
     )
 }
