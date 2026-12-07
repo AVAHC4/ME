@@ -164,7 +164,6 @@ export default function Page() {
                 <GoalItem label="hit gym 5 times a week" percentString="132/260" />
 
             </div>
-
             <div className="mt-8">
                 <LinkPreview url="/" className="text-blue-500 hover:underline" target="_self">← back home</LinkPreview>
             </div>
