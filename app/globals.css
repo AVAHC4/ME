@@ -656,3 +656,43 @@ html.dark[data-era="2010"] button:not(.time-travel-panel button):not(.theme-togg
   background: linear-gradient(180deg, #444a54 0%, #353941 100%) !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6) !important;
 }
+
+/* ═══════════════════════════════════════════════
+   TIME TRAVEL — CIRCULAR REVEAL TRANSITION
+   ═══════════════════════════════════════════════ */
+
+@keyframes circle-in-center {
+  from {
+    clip-path: circle(0% at var(--time-travel-x, 50%) var(--time-travel-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--time-travel-radius, 125%) at var(--time-travel-x, 50%) var(--time-travel-y, 50%));
+  }
+}
+
+[transition-style="in:circle:center"] {
+  animation: 2.5s cubic-bezier(.25, 1, .30, 1) circle-in-center both;
+}
+
+html[data-time-travel-vt="true"][transition-style="in:circle:center"] {
+  animation: none;
+}
+
+html[data-time-travel-vt="true"][transition-style="in:circle:center"]::view-transition {
+  pointer-events: none;
+}
+
+html[data-time-travel-vt="true"][transition-style="in:circle:center"]::view-transition-old(root),
+html[data-time-travel-vt="true"][transition-style="in:circle:center"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-time-travel-vt="true"][transition-style="in:circle:center"]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-time-travel-vt="true"][transition-style="in:circle:center"]::view-transition-new(root) {
+  z-index: 2;
+  animation: 2.5s cubic-bezier(.25, 1, .30, 1) circle-in-center both;
+}

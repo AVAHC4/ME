@@ -1,13 +1,15 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Era = '1999' | '2010' | '2026'
 
+export type TransitionOrigin = HTMLElement | { x: number; y: number } | null
+
 interface TimeTravelContextType {
     era: Era
-    setEra: (era: Era) => void
+    setEra: (era: Era, origin?: TransitionOrigin) => void
 }
 
 const TimeTravelContext = createContext<TimeTravelContextType>({
@@ -17,6 +19,54 @@ const TimeTravelContext = createContext<TimeTravelContextType>({
 
 export function useTimeTravel() {
     return useContext(TimeTravelContext)
+}
+
+function applyEraToRoot(era: Era) {
+    const root = document.documentElement
+    if (era === '2026') {
+        root.removeAttribute('data-era')
+    } else {
+        root.setAttribute('data-era', era)
+    }
+    localStorage.setItem('time-travel-era', era)
+}
+
+function cleanupTransitionStyles(root: HTMLElement) {
+    root.removeAttribute('transition-style')
+    root.removeAttribute('data-time-travel-vt')
+    root.style.removeProperty('--time-travel-x')
+    root.style.removeProperty('--time-travel-y')
+    root.style.removeProperty('--time-travel-radius')
+}
+
+function computeRadiusPercent(width: number, height: number, maxX: number, maxY: number) {
+    const endRadiusPx = Math.hypot(maxX, maxY)
+    const refLength = Math.hypot(width, height) / Math.SQRT2
+    return refLength > 0
+        ? Math.max(125, Math.ceil((endRadiusPx / refLength) * 100) + 1)
+        : 125
+}
+
+function getTransitionOrigin(origin?: TransitionOrigin) {
+    const width = window.innerWidth
+    const height = window.innerHeight
+    let x = width / 2
+    let y = height / 2
+
+    if (origin instanceof HTMLElement) {
+        const rect = origin.getBoundingClientRect()
+        x = rect.left + rect.width / 2
+        y = rect.top + rect.height / 2
+    } else if (origin && typeof origin.x === 'number' && typeof origin.y === 'number') {
+        x = origin.x
+        y = origin.y
+    }
+
+    const maxX = Math.max(x, width - x)
+    const maxY = Math.max(y, height - y)
+    const endRadiusPercent = computeRadiusPercent(width, height, maxX, maxY)
+
+    return { x, y, endRadiusPercent, maxX }
 }
 
 export function TimeTravelProvider({ children }: { children: React.ReactNode }) {
@@ -30,88 +80,92 @@ export function TimeTravelProvider({ children }: { children: React.ReactNode }) 
         return '2026'
     })
     const [mounted, setMounted] = useState(false)
-    const [transitioningTo, setTransitioningTo] = useState<Era | null>(null)
-    const [isTransitioning, setIsTransitioning] = useState(false)
+    const activeTransitionRef = useRef<ViewTransition | null>(null)
+    const fallbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     useEffect(() => {
         setMounted(true)
+        return () => {
+            if (fallbackTimeoutRef.current) {
+                clearTimeout(fallbackTimeoutRef.current)
+            }
+            activeTransitionRef.current?.skipTransition()
+            cleanupTransitionStyles(document.documentElement)
+        }
     }, [])
 
     useEffect(() => {
         if (!mounted) return
-        const root = document.documentElement
-        if (era === '2026') {
-            root.removeAttribute('data-era')
-        } else {
-            root.setAttribute('data-era', era)
-        }
-        localStorage.setItem('time-travel-era', era)
+        applyEraToRoot(era)
     }, [era, mounted])
 
-    const setEra = (newEra: Era) => {
-        if (newEra === era || isTransitioning) return
-        setIsTransitioning(true)
-        setTransitioningTo(newEra)
-        
-        // Wait for overlay to fade in
-        setTimeout(() => {
-            setEraState(newEra)
-            
-            // Keep overlay for a moment before fading out
-            setTimeout(() => {
-                setTransitioningTo(null)
-                
-                // Allow new transitions after fade out
-                setTimeout(() => {
-                    setIsTransitioning(false)
-                }, 800)
-            }, 800)
-        }, 800)
+    const setEra = (newEra: Era, origin?: TransitionOrigin) => {
+        if (newEra === era) return
+
+        const root = document.documentElement
+        const { x, y, endRadiusPercent, maxX } = getTransitionOrigin(origin)
+
+        if (fallbackTimeoutRef.current) {
+            clearTimeout(fallbackTimeoutRef.current)
+            fallbackTimeoutRef.current = null
+        }
+
+        if (activeTransitionRef.current) {
+            activeTransitionRef.current.skipTransition()
+            activeTransitionRef.current = null
+        }
+
+        if (typeof document.startViewTransition === 'function') {
+            root.style.setProperty('--time-travel-x', `${x}px`)
+            root.style.setProperty('--time-travel-y', `${y}px`)
+            root.style.setProperty('--time-travel-radius', `${endRadiusPercent}%`)
+            root.setAttribute('data-time-travel-vt', 'true')
+            root.setAttribute('transition-style', 'in:circle:center')
+
+            const transition = document.startViewTransition(() => {
+                applyEraToRoot(newEra)
+                flushSync(() => {
+                    setEraState(newEra)
+                })
+            })
+
+            activeTransitionRef.current = transition
+
+            transition.ready.catch(() => { })
+            transition.finished
+                .catch(() => { })
+                .finally(() => {
+                    if (activeTransitionRef.current === transition) {
+                        activeTransitionRef.current = null
+                        cleanupTransitionStyles(root)
+                    }
+                })
+            return
+        }
+
+        const docY = y + window.scrollY
+        const docHeight = Math.max(window.innerHeight, root.scrollHeight)
+        const docMaxY = Math.max(docY, docHeight - docY)
+        const docEndRadiusPercent = computeRadiusPercent(root.clientWidth || window.innerWidth, docHeight, maxX, docMaxY)
+
+        cleanupTransitionStyles(root)
+        void root.offsetWidth
+        root.style.setProperty('--time-travel-x', `${x}px`)
+        root.style.setProperty('--time-travel-y', `${docY}px`)
+        root.style.setProperty('--time-travel-radius', `${docEndRadiusPercent}%`)
+        applyEraToRoot(newEra)
+        setEraState(newEra)
+        root.setAttribute('transition-style', 'in:circle:center')
+
+        fallbackTimeoutRef.current = setTimeout(() => {
+            fallbackTimeoutRef.current = null
+            cleanupTransitionStyles(root)
+        }, 2500)
     }
 
     return (
         <TimeTravelContext.Provider value={{ era, setEra }}>
             {children}
-            <AnimatePresence>
-                {transitioningTo && (
-                    <motion.div
-                        initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
-                        animate={{ opacity: 1, backdropFilter: 'blur(20px)' }}
-                        exit={{ opacity: 0, backdropFilter: 'blur(0px)' }}
-                        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                        className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/90 text-white"
-                    >
-                        <motion.div
-                            initial={{ scale: 0.2, opacity: 0, filter: 'blur(20px)' }}
-                            animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
-                            exit={{ scale: 2, opacity: 0, filter: 'blur(10px)' }}
-                            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-                            className="text-8xl md:text-[12rem] font-black tracking-tighter tabular-nums"
-                            style={{ textShadow: '0 0 40px rgba(255,255,255,0.3)' }}
-                        >
-                            {transitioningTo}
-                        </motion.div>
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -20 }}
-                            transition={{ duration: 0.5, delay: 0.4 }}
-                            className="absolute bottom-24 text-sm md:text-base tracking-[0.5em] uppercase text-white/50"
-                        >
-                            Time Jump Initiated
-                        </motion.div>
-                        
-                        {/* Decorative scanning lines */}
-                        <motion.div
-                            initial={{ top: '-10%' }}
-                            animate={{ top: '110%' }}
-                            transition={{ duration: 1.5, ease: 'linear', repeat: Infinity }}
-                            className="absolute left-0 right-0 h-[2px] bg-white/10 z-10"
-                            style={{ boxShadow: '0 0 20px rgba(255,255,255,0.5)' }}
-                        />
-                    </motion.div>
-                )}
-            </AnimatePresence>
         </TimeTravelContext.Provider>
     )
 }

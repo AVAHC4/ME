@@ -36,8 +36,8 @@ export function TimeTravelNavItem() {
                         {ERAS.map((e) => (
                             <button
                                 key={e.value}
-                                onClick={() => {
-                                    setEra(e.value)
+                                onClick={(event) => {
+                                    setEra(e.value, event.currentTarget)
                                     setIsOpen(false)
                                 }}
                                 className={`
