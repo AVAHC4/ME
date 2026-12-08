@@ -21,7 +21,7 @@ export default function Page() {
         </p>
         <p>
           {
-            "full-stack developer, indie hacker, and occasional writer. i love turning ideas into real things on the internet."
+            "full-stack developer,, and occasional writer. i love turning ideas into real things on the internet."
           }
         </p>
         <p>
